@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E🧲%3C/text%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IoT-Based Smart Metal Detector – Project Report</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+ <div class="bar"><div class="logo">🧲</div><b>Smart Metal Detector</b><span>Project Report</span><button id="tg" type="button" aria-label="Toggle light or dark theme">🌓</button></div><div id="pg"></div>
+ <nav id="menu"></nav>
+</header>
+<div class="hero"><div class="in">
+ <small>Sanjivani University, Kopargaon · Department of CSE (AI &amp; ML)</small>
+ <h1>IoT-Based Smart Metal Detector with Metal Response Analysis, Live Firebase Monitoring and a 3D-Printed Enclosure</h1>
+ <div class="chips"><i>ESP32</i><i>Firebase</i><i>Reed switch</i><i>Proximity sensor</i><i>3D printed</i></div>
+ <p class="by">Project report by <b>Prathamesh Kolhe</b></p>
+</div></div>
+<div class="stats"><div><b>ESP32</b><span>Controller with Wi-Fi</span></div><div><b>5 s</b><span>Reed-switch window</span></div><div><b>Live</b><span>Firebase Realtime DB</span></div><div><b>140×100×70</b><span>Enclosure box, mm</span></div></div>
+<main>
+<aside id="side"></aside>
+<div class="content">
+
+<section id="abstract"><h2>Abstract</h2>
+<p>This report describes an IoT-based smart metal detector built around an ESP32. An inductive proximity sensor detects a metal object; a reed switch with a neodymium magnet then gives a ferrous or non-ferrous indication within a 5 s window. Results are shown on a 16×2 I²C LCD, sounded on a buzzer and uploaded to Firebase Realtime Database for live monitoring. The parts are housed in a 3D-printed box and lid.</p>
+<div class="note">The result is an indication, not a certified material test.</div>
+<p><b>Keywords:</b> metal detector, proximity sensor, reed switch, ESP32, Firebase, IoT.</p>
+<h3>Acknowledgment</h3>
+<p>I would like to express my sincere gratitude to my project guide for guidance and encouragement throughout this work. I thank the Head of the Department and the faculty of the department for providing laboratory facilities and support. I also thank my friends and family for their support, and the developers of the open documentation and tools used in this project.</p></section>
+
+<section id="ch1"><h2><em>Chapter 1</em>Introduction</h2>
+<h3>1.1 Purpose</h3>
+<p>This project builds a small IoT metal detector. An inductive proximity sensor detects a metal object, a reed switch with a neodymium magnet gives a second, magnetic check that indicates whether the object is ferrous, and the result is shown on an LCD, sounded on a buzzer and sent to Firebase Realtime Database for live monitoring. The parts are housed in a 3D-printed enclosure.</p>
+<h3>1.2 Objectives</h3>
+<ul><li>Detect metal with an inductive proximity sensor.</li><li>Indicate ferrous or non-ferrous response using a reed switch and magnet.</li><li>Show status locally (LCD, buzzer, LED) and remotely (Firebase).</li><li>Design and print a two-part enclosure.</li></ul>
+<h3>1.3 Scope and Status</h3>
+<div class="tc">Table 1.1: Implementation status</div>
+<div class="tw"><table><tr><th>Item</th><th>Status</th></tr>
+<tr><td>Proximity sensor, reed switch + magnet, buzzer, LCD, LED</td><td>Implemented in firmware</td></tr>
+<tr><td>Firebase upload to <code>/metalScanner</code></td><td>Implemented in firmware</td></tr>
+<tr><td>Web dashboard</td><td>Implemented (Chapter 6)</td></tr>
+<tr><td>Linear Hall sensor</td><td>Not used; future scope only</td></tr></table></div></section>
+
+<section id="ch2"><h2><em>Chapter 2</em>System Overview</h2>
+<figure><div style="overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:#fff"><img src="images/block-diagram.jpg" alt="System block diagram of the metal detector" style="min-width:640px;width:100%;border:0;border-radius:0;box-shadow:none;display:block"></div><figcaption>Figure 2.1: System block diagram</figcaption></figure>
+<h3>2.1 Working</h3>
+<ol class="steps"><li>The system starts, connects to Wi-Fi and Firebase, and shows READY.</li>
+<li>When the proximity sensor sees metal, the total count increases, one beep sounds and the LCD shows PULL AWAY.</li>
+<li>After the object leaves the sensor, a 5 s window opens and the LCD shows SCAN REED.</li>
+<li>If the reed switch triggers inside the window, the result is FERROUS and a double beep sounds.</li>
+<li>If it does not, the result is NON-FERROUS after the timeout.</li>
+<li>The counts are shown on the LCD and sent to Firebase; the system returns to READY.</li></ol>
+<div class="note">The ferrous result is an indication only. It depends on the object’s size, shape and how it is moved past the magnet and reed switch, so it is not a certified material test.</div></section>
+
+<section id="ch3"><h2><em>Chapter 3</em>Hardware Components</h2>
+<figure><img src="images/components.jpg" alt="Main components"><figcaption>Figure 3.1: Main components</figcaption></figure>
+<div class="tc">Table 3.1: Component list</div>
+<div class="tw"><table><tr><th>Component</th><th>Role</th><th>Details</th></tr>
+<tr><td>ESP32 development board</td><td>Controller, Wi-Fi</td><td>3.3 V logic</td></tr>
+<tr><td>Inductive proximity sensor</td><td>Metal presence</td><td>PNP output</td></tr>
+<tr><td>Reed switch module</td><td>Magnetic check</td><td>LM393 comparator, digital output</td></tr>
+<tr><td>Neodymium magnet</td><td>Field source</td><td>6 × 2 mm</td></tr>
+<tr><td>Buzzer</td><td>Audible alert</td><td>Driven with <code>tone()</code></td></tr>
+<tr><td>16×2 LCD, I²C</td><td>Local display</td><td>Address 0x27</td></tr>
+<tr><td>Onboard LED</td><td>Indicator</td><td>GPIO 2</td></tr>
+<tr><td>18650 Li-ion cells</td><td>Power</td><td>Battery supply</td></tr></table></div></section>
+
+<section id="ch4"><h2><em>Chapter 4</em>Circuit and Connections</h2>
+<div class="tc">Table 4.1: Pin assignment from the firmware</div>
+<div class="tw"><table><tr><th>Signal</th><th>ESP32 pin</th><th>Note</th></tr>
+<tr><td>Proximity sensor input</td><td>GPIO 25</td><td>Detected = LOW</td></tr>
+<tr><td>Reed switch input</td><td>GPIO 34</td><td>Triggered = LOW</td></tr>
+<tr><td>Buzzer</td><td>GPIO 26</td><td><code>tone()</code> output</td></tr>
+<tr><td>LED</td><td>GPIO 2</td><td>Onboard</td></tr>
+<tr><td>LCD SDA / SCL</td><td>Default I²C pins</td><td>Address 0x27</td></tr></table></div>
+<figure><div style="overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff"><img src="images/sensor-interfacing.jpg" alt="Corrected safe interfacing of an industrial inductive proximity sensor with the ESP32, showing NPN and PNP optocoupler circuits" style="min-width:680px;width:100%;border:0;border-radius:0;display:block"></div><figcaption>Figure 4.1: Recommended interfacing of a higher-voltage sensor output (proposed)</figcaption></figure>
+<ul><li>ESP32 inputs are 3.3 V only. A sensor output above 3.3 V needs a level shifter or optocoupler.</li>
+<li>GPIO 34 is input-only and has no internal pull-up, so <code>INPUT_PULLUP</code> has no effect there [1]. Use the module’s own output or an external pull-up to 3.3 V.</li>
+<li>The firmware treats LOW as “metal detected”. A PNP output goes to the supply level when it detects, so the interface must invert the signal (or use a normally-closed output). Confirm this against the actual wiring.</li>
+<li>Keep steel parts and cables away from the reed switch.</li></ul></section>
+
+<section id="ch5"><h2><em>Chapter 5</em>Software</h2>
+<p>The firmware is written in the Arduino framework for ESP32. It uses the WiFi, Wire, LiquidCrystal_I2C and Firebase_ESP_Client libraries [2][5].</p>
+<figure><img src="images/detection-flowchart.svg" alt="Detection flowchart" style="max-width:340px"><figcaption>Figure 5.1: Detection flowchart</figcaption></figure>
+<div class="tc">Table 5.1: State machine</div>
+<div class="tw"><table><tr><th>State</th><th>Meaning</th><th>Next</th></tr>
+<tr><td><code>IDLE</code></td><td>Waits for proximity detection</td><td><code>WAITING_FOR_PROX_CLEAR</code></td></tr>
+<tr><td><code>WAITING_FOR_PROX_CLEAR</code></td><td>Object is at the sensor</td><td><code>WAITING_FOR_REED</code></td></tr>
+<tr><td><code>WAITING_FOR_REED</code></td><td>5 s window for the reed switch</td><td><code>FINALIZING</code></td></tr>
+<tr><td><code>FINALIZING</code></td><td>Update counts, LCD, Firebase</td><td><code>IDLE</code></td></tr></table></div>
+<div class="tc">Table 5.2: Buzzer patterns</div>
+<div class="tw"><table><tr><th>Event</th><th>Pattern</th></tr>
+<tr><td>Start-up</td><td>Short tone</td></tr><tr><td>Metal detected</td><td>Single beep, 2000 Hz, 200 ms</td></tr><tr><td>Ferrous</td><td>Double beep, 2500 Hz</td></tr></table></div>
+<p style="margin-top:14px">The proximity input is debounced for 50 ms. Remarks on the code: <code>delay()</code> calls block the loop for 2 s after a result; the Wi-Fi wait has no timeout; and the legacy token method of Firebase authentication is deprecated [4].</p></section>
+
+<section id="ch6"><h2><em>Chapter 6</em>Firebase and Dashboard</h2>
+<p>The ESP32 writes a JSON object to the path <code>/metalScanner</code> every second and after each result [3][4].</p>
+<div class="tc">Table 6.1: Fields written to /metalScanner</div>
+<div class="tw"><table><tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>state</code></td><td>Status text shown on the LCD</td></tr><tr><td><code>proxActive</code></td><td>Proximity sensor state</td></tr>
+<tr><td><code>reedActive</code></td><td>Reed switch state</td></tr><tr><td><code>totalCount</code></td><td>Objects detected</td></tr>
+<tr><td><code>ferrousCount</code></td><td>Ferrous results</td></tr><tr><td><code>nonFerrousCount</code></td><td>Non-ferrous results</td></tr></table></div>
+<p style="margin-top:14px">The web dashboard subscribes to this path and updates without a page refresh. It shows the status, the proximity and reed sensor states and the three counts.</p>
+<div class="note">Database rules must not stay open to the public [6].</div>
+<figure><img src="images/firebase-console.jpg" alt="Firebase console"><figcaption>Figure 6.1: Firebase console showing /metalScanner</figcaption></figure>
+<figure><img src="images/web-dashboard.jpg" alt="Web dashboard" style="max-width:420px"><figcaption>Figure 6.2: Web dashboard</figcaption></figure></section>
+
+<section id="ch7"><h2><em>Chapter 7</em>Enclosure</h2>
+<p>The enclosure has two printed parts: a box (<code>Metal_Detector_2.stl</code>) and a lid (<code>Metal_Detector_1.3mf</code>). Dimensions were read from the files.</p>
+<figure><img src="images/enclosure-render.jpg" alt="Enclosure box and lid"><figcaption>Figure 7.1: Enclosure box (top) and lid (bottom)</figcaption></figure>
+<div class="tc">Table 7.1: Enclosure data</div>
+<div class="tw"><table><tr><th>Item</th><th>Value</th></tr>
+<tr><td>Box</td><td>140 × 100 × 70 mm, wall and floor about 3 mm</td></tr>
+<tr><td>Lid</td><td>140 × 100 × 7 mm: 4 mm plate with 134 × 94 × 3 mm lip</td></tr>
+<tr><td>Lid openings</td><td>About 17 mm round holes and a small edge opening</td></tr>
+<tr><td>Slicer</td><td>Bambu Studio 02.05.00.66</td></tr>
+<tr><td>Print settings</td><td>0.2 mm layers, 2 walls, 20% infill, no supports</td></tr>
+<tr><td>Material and printer</td><td>PLA</td></tr></table></div>
+<div class="note">Use non-magnetic (plastic or brass) fasteners and keep steel away from the reed switch.</div><div class="dl"><div class="ic">📦</div><div class="tx"><b>Download the 3D files</b><span><code>Metal_Detector_2.stl</code> (box) and <code>Metal_Detector_1.3mf</code> (lid)</span></div><div class="btns"><a class="btn" href="files/Metal_Detector_2.stl" download>Box (.stl)</a><a class="btn" href="files/Metal_Detector_1.3mf" download>Lid (.3mf)</a></div></div></section>
+
+<section id="ch8"><h2><em>Chapter 8</em>Assembly</h2>
+<figure><img src="images/prototype-assembly.jpg" alt="Prototype assembly"><figcaption>Figure 8.1: Assembly of the prototype — (a) wiring inside the box, (b) lid with LCD</figcaption></figure></section>
+
+<section id="ch9"><h2><em>Chapter 9</em>Testing</h2>
+<div class="tc">Table 9.1: Test record</div>
+<div class="tw"><table><tr><th>ID</th><th>Test</th><th>Expected</th></tr>
+<tr><td>T01</td><td>Start-up and Wi-Fi</td><td>LCD shows READY; connects</td></tr>
+<tr><td>T02</td><td>Proximity detection</td><td>Count rises, PULL AWAY, beep</td></tr>
+<tr><td>T03</td><td>Ferrous object</td><td>FERROUS, double beep</td></tr>
+<tr><td>T04</td><td>Non-ferrous object</td><td>NON-FERROUS after 5 s</td></tr>
+<tr><td>T05</td><td>LCD counts</td><td>F, NF and T match</td></tr>
+<tr><td>T06</td><td>Firebase update</td><td>Fields change in /metalScanner</td></tr>
+<tr><td>T07</td><td>Dashboard</td><td>Updates without refresh</td></tr>
+<tr><td>T08</td><td>Enclosure fit</td><td>Lid fits box; parts fit</td></tr></table></div></section>
+
+<section id="ch10"><h2><em>Chapter 10</em>Limitations and Future Scope</h2>
+<ul><li>Short sensing range; ferrous/non-ferrous result depends on the object and how it is moved.</li>
+<li>NON-FERROUS is also the result of a timeout, so classification is indicative only.</li>
+<li>Blocking delays, no Wi-Fi timeout and deprecated Firebase legacy token.</li>
+<li>Printed plastic gives limited protection; no ingress rating is claimed.</li></ul>
+<p><b>Future scope:</b> add a linear Hall sensor for a measured magnetic response, secure device authentication, non-blocking code, data logging and a sealed enclosure.</p></section>
+
+<section id="ch11"><h2><em>Chapter 11</em>Conclusion</h2>
+<p>The report describes a working design that detects metal with an inductive proximity sensor, indicates a ferrous response with a reed switch and magnet, and reports counts to an LCD and Firebase, in a 3D-printed enclosure. Test results are still to be recorded.</p></section>
+
+<section id="refs"><h2>References</h2>
+<ol class="refs">
+<li>Espressif Systems, “ESP32 Series Datasheet.” <a href="https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf">espressif.com</a> (accessed December 2026).</li>
+<li>Espressif Systems, “Arduino-ESP32 Documentation.” <a href="https://docs.espressif.com/projects/arduino-esp32/en/latest/">docs.espressif.com</a> (accessed December 2026).</li>
+<li>Google, “Firebase Realtime Database.” <a href="https://firebase.google.com/docs/database">firebase.google.com/docs/database</a> (accessed December 2026).</li>
+<li>mobizt, “Firebase-ESP-Client.” <a href="https://github.com/mobizt/Firebase-ESP-Client">github.com/mobizt/Firebase-ESP-Client</a> (accessed December 2026).</li>
+<li>Arduino, “tone() reference.” <a href="https://www.arduino.cc/reference/en/language/functions/advanced-io/tone/">arduino.cc</a> (accessed December 2026).</li>
+<li>Google, “Firebase Realtime Database Security.” <a href="https://firebase.google.com/docs/database/security">firebase.google.com/docs/database/security</a> (accessed December 2026).</li>
+<li>Texas Instruments, “LM393 Dual Differential Comparator Datasheet.” <a href="https://www.ti.com/lit/ds/symlink/lm393.pdf">ti.com</a> (accessed December 2026).</li></ol></section>
+
+</div>
+</main>
+<button id="up" type="button" aria-label="Back to top">↑</button>
+<footer>Prathamesh Kolhe · Sanjivani University, Kopargaon · Department of CSE (AIML)</footer>
+<script src="script.js"></script>
+</body>
+</html>
